@@ -1,0 +1,46 @@
+#PBS -N fusion_ant_dbp
+#PBS -l nodes=node6:ppn=10
+#PBS -l walltime=500:00:00
+#PBS -o /public/home/hongxming/sequoia/migraine/fusion/code
+#PBS -e /public/home/hongxming/sequoia/migraine/fusion/code
+#PBS -m abe
+#PBS -M hongxuanming0505@163.com
+#!/bin/sh
+
+source ~/.bashrc
+
+cd /public/home/hongxming/sequoia/migraine/fusion/fusion_twas-master
+
+OUTDIR=/public/home/hongxming/sequoia/migraine/fusion/res/ant_dbp 
+SUMSTATS=/public/home/hongxming/sequoia/migraine/fusion/gwasdata/dbp_gwas_fusion.txt
+WEIGHTS_PREFIX=GTExv8.EUR.Brain_Anterior_cingulate_cortex_BA24.pos
+WEIGHTS_DIR=/public/home/hongxming/sequoia/migraine/fusion/data
+REF_LD_PREFIX=/public/home/hongxming/sequoia/migraine/fusion/LDREF/1000G.EUR.
+FUSION_SCRIPT=/public/home/hongxming/sequoia/migraine/fusion/fusion_twas-master/FUSION.assoc_test.R
+
+mkdir -p "${OUTDIR}"
+cd "${OUTDIR}" || exit 1
+
+conda activate R4.3
+
+# —— 1–22 染色体循环跑 TWAS —— #
+for CHR in {1..22}; do
+  echo "==== Running TWAS for chromosome ${CHR} ===="
+  Rscript "${FUSION_SCRIPT}" \
+    --sumstats "${SUMSTATS}" \
+    --weights "${WEIGHTS_DIR}/${WEIGHTS_PREFIX}" \
+    --weights_dir "${WEIGHTS_DIR}" \
+    --ref_ld_chr "${REF_LD_PREFIX}" \
+    --chr "${CHR}" \
+    --out "chr${CHR}.dat"
+done
+
+MERGED_FILE="FUSION_Brain_Cortex_allchr.dat"
+
+head -n 1 chr1.dat > "${MERGED_FILE}"
+
+for CHR in {1..22}; do
+  tail -n +2 "chr${CHR}.dat" >> "${MERGED_FILE}"
+done
+
+echo "所有染色体完成，合并结果保存在：${OUTDIR}/${MERGED_FILE}"
